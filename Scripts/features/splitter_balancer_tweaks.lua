@@ -136,15 +136,20 @@ local DISALLOWED_ANCHOR_CLASSES = {
     ["/Script/CoreUObject.Object"] = true,
     ["/Script/Engine.Actor"] = true,
     ["/Script/Engine.ActorComponent"] = true,
+    ["/Script/Engine.World"] = true,
+    ["/Script/Engine.Level"] = true,
 }
 
+-- Strictly allow ONLY native C++ (/Script/) classes as RegisterCustomProperty anchors — NEVER /Game/
+-- Blueprint classes (UBlueprintGeneratedClass), which UE5 destroys during map unload on Quit-to-Menu,
+-- crashing in UStruct::DestroyChildPropertiesAndResetPropertyLinks -> FMallocBinned2::Free!
 local function RecordAnchorCandidate(obj)
     if not Core.IsValidObj(obj) then return end
     local addr = obj:GetAddress()
     if type(addr) ~= "number" then return end
     if CachedAnchors[addr] then return end
     local clsPath = GetObjectClassPath(obj)
-    if clsPath and not DISALLOWED_ANCHOR_CLASSES[clsPath] then
+    if clsPath and clsPath:sub(1, 8) == "/Script/" and not DISALLOWED_ANCHOR_CLASSES[clsPath] then
         CachedAnchors[addr] = { obj = obj, addr = addr, clsPath = clsPath }
     end
 end
@@ -169,12 +174,10 @@ local function FindAnchorForRange(minAddr, maxAddr, preferredEnv)
         if Fits(entry) then return entry end
     end
 
-    -- Never fall back to FindAllOf("Object") or FindAllOf("ActorComponent"): enumerating all engine
-    -- UObjects freezes the game thread and risks polluting core engine UClasses with custom properties.
-    -- Check fast early-allocated singletons first, then game-specific classes spread across the heap.
+    -- Search strictly native C++ (/Script/) singleton/simulation classes (never Blueprint actors/widgets).
     for _, searchCls in ipairs({
-        "GameInstance", "LocalPlayer", "GameViewportClient", "PlayerController",
-        "World", "Level", "DMSObject", "StationObject", "MachineObject", "UserWidget",
+        "CharacterCollisionEnvironment", "GameInstance", "LocalPlayer", "GameViewportClient",
+        "DMSWorld", "DMSWorldSubsystem", "StationObject",
     }) do
         local ok, list = pcall(FindAllOf, searchCls)
         if ok and list then
