@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="icon.png" alt="Elvenide's Compact Splitters" width="128" height="128" />
+</p>
+
 # Elvenide's Compact Splitters
 
 **Elvenide's Compact Splitters** is a factory ergonomics mod for **Main Sequence** that lets you walk directly over Splitters and Belt Balancers (singleplayer) and scales Splitters, Balancers, and Underground Belts to 2/3 height, built with UE4SS Lua.
